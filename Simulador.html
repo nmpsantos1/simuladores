@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Simulador de Prémio - Seguro de Vida</title>
+
+<style>
+  :root {
+    --bg:#f4f6f9; --box:#fff; --accent:#0a66c2; --text:#111; --muted:#666;
+  }
+  body { font-family: Arial, sans-serif; background: var(--bg); margin:0; padding: 40px; }
+  .container {
+    max-width: 520px; margin:auto; background:var(--box); padding:28px 32px;
+    border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.12);
+  }
+  h1 { font-size: 22px; text-align:center; margin:0 0 18px 0; }
+  label { display:block; font-weight:700; margin-top:14px; }
+  .hint { font-size:12px; color:var(--muted); margin-top:2px; }
+  input {
+    width:100%; padding:10px 12px; margin-top:6px; font-size:15px;
+    border:1px solid #cfd6df; border-radius:8px; box-sizing:border-box; background:#fff;
+  }
+  .actions { margin-top:18px; display:flex; gap:10px; align-items:center; }
+  button {
+    background:var(--accent); color:#fff; border:0; border-radius:8px;
+    padding:10px 16px; font-weight:700; cursor:pointer;
+  }
+  button:disabled { opacity:.6; cursor:not-allowed; }
+  #premio {
+    margin-top:22px; font-size:20px; text-align:center; font-weight:800; color:var(--accent);
+  }
+  .msg { margin-top:10px; text-align:center; color:#b00020; font-size:13px; min-height:18px; }
+</style>
+</head>
+
+<body>
+<div class="container">
+  <h1>Simulador de Prémio Mensal (Interpolado)</h1>
+
+  <label>Data de Nascimento:</label>
+  <input type="date" id="dataNasc" />
+
+  <label>Data de Adesão:</label>
+  <input type="date" id="dataAdesao" />
+
+  <label>Capital Seguro (€):</label>
+  <input type="number" id="capital" placeholder="Ex: 100000" min="0" step="1"/>
+
+  <div class="actions">
+    <button id="btnCalcular" type="button">Calcular</button>
+    <span class="hint">A tarifa é por 1.000 € (Total Mensal c/ INEM) — idades 18–80</span>
+  </div>
+
+  <div id="premio">Prémio Mensal: —</div>
+  <div class="msg" id="msg"></div>
+</div>
+
+<script>
+// ------------------------
+// TABELA: Tarifa Total Mensal C/ INEM (por 1.000 €)
+// Idades: 18–80 (mês=0)
+// ------------------------
+const tabela = [
+  {idade:18, taxa:6.7451613994740036},{idade:19, taxa:6.8880203982853807},
+  {idade:20, taxa:7.0461567662214231},{idade:21, taxa:7.2044795151156684},
+  {idade:22, taxa:7.3781097325675082},{idade:23, taxa:7.5590389440134063},
+  {idade:24, taxa:7.7543648185843512},{idade:25, taxa:7.96504484375},
+  {idade:26, taxa:8.183071171875},{idade:27, taxa:8.4284021093749981},
+  {idade:28, taxa:8.6808151562500004},{idade:29, taxa:8.9876732031249986},
+  {idade:30, taxa:9.3218358593750015},{idade:31, taxa:9.6623031249999993},
+  {idade:32, taxa:10.050215390624997},{idade:33, taxa:10.556432265625},
+  {idade:34, taxa:11.06211796875},{idade:35, taxa:11.936389062499998},
+  {idade:36, taxa:12.949269375},{idade:37, taxa:14.079676796874999},
+  {idade:38, taxa:15.390775546875},{idade:39, taxa:16.916706015625},
+  {idade:40, taxa:18.502526484375},{idade:41, taxa:20.219342890625001},
+  {idade:42, taxa:22.438073124999999},{idade:43, taxa:24.905162187499997},
+  {idade:44, taxa:27.677469687500004},{idade:45, taxa:30.704276406249999},
+  {idade:46, taxa:33.888688281249998},{idade:47, taxa:37.320845703125002},
+  {idade:48, taxa:41.300971171875005},{idade:49, taxa:45.576451406249987},
+  {idade:50, taxa:50.350204296875006},{idade:51, taxa:55.30669867187499},
+  {idade:52, taxa:61.172297421875001},{idade:53, taxa:67.254246874999993},
+  {idade:54, taxa:74.174769531249993},{idade:55, taxa:81.582392499999983},
+  {idade:56, taxa:90.245724999999993},{idade:57, taxa:99.941013359374978},
+  {idade:58, taxa:110.00792507812498},{idade:59, taxa:121.20106937499999},
+  {idade:60, taxa:134.26821968749999},{idade:61, taxa:147.82198523437495},
+  {idade:62, taxa:163.35913945312501},{idade:63, taxa:180.23895906249996},
+  {idade:64, taxa:198.52321749999999},{idade:65, taxa:225.90611859184969},
+  {idade:66, taxa:258.38173906229264},{idade:67, taxa:297.00358994115015},
+  {idade:68, taxa:328.00170640616125},{idade:69, taxa:243.32061403756285},
+  {idade:70, taxa:267.86666668519916},{idade:71, taxa:294.6785087107321},
+  {idade:72, taxa:324.00789471530391},{idade:73, taxa:355.9807017918439},
+  {idade:74, taxa:390.91162278356978},{idade:75, taxa:446.48613660876123},
+  {idade:76, taxa:531.29718981203871},{idade:77, taxa:633.76487479538025},
